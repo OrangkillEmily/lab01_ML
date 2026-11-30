@@ -1,81 +1,122 @@
-# Support Vector Machine (SVM)
+# Support Vector Machine (SVM) — Phân loại Email Spam
 
-## 1. Purpose
+## 1. Giới thiệu
 
-Sử dụng SVM để tìm siêu phẳng phân chia hai lớp email:
+Support Vector Machine (SVM) là thuật toán Machine Learning dùng để phân loại dữ liệu bằng cách tìm một siêu phẳng (Hyperplane) phân chia các lớp.
 
-- `-1` nội bộ tương ứng với Ham (`0`).
-- `1` tương ứng với Spam (`1`).
+Trong Lab01, SVM được sử dụng để phân loại email:
 
-Mô hình được cài đặt bằng NumPy theo cách cập nhật Stochastic Gradient Descent trên Hinge Loss trong `src/model.py`. Mục tiêu là tối đa hóa khoảng lề giữa hai lớp đồng thời giới hạn vi phạm lề.
+- Ham (0): Email bình thường.
+- Spam (1): Email rác.
 
-## 2. Input-Output
+Mô hình được cài đặt trực tiếp bằng NumPy và sử dụng phương pháp cập nhật trọng số dựa trên Hinge Loss.
 
-### Input
+## 2. Nguyên lý hoạt động
 
-- Ma trận TF-IDF dạng sparse hoặc dense.
-- Tập huấn luyện: `4724` email, tối đa `10000` đặc trưng.
-- Tập kiểm tra: `1182` email, cùng không gian đặc trưng TF-IDF.
-- Nhãn được chuyển từ `{0, 1}` thành `{-1, 1}` trong quá trình huấn luyện.
+### Bước 1 — Biểu diễn nhãn
 
-### Output
+SVM chuyển nhãn từ:
 
-- Điểm quyết định `score = X @ weights + bias`.
-- Nhãn `1` khi `score >= 0`; ngược lại nhãn `0`.
-- `weights` là vector pháp tuyến của siêu phẳng.
-- `bias` xác định độ dịch chuyển của siêu phẳng.
-- Tệp mô hình được lưu tại `models/model_svm.pkl`.
+- Ham: 0
+- Spam: 1
 
-## 3. How to do
+Thành:
 
-1. Dùng dữ liệu TF-IDF đã được chia Train/Test và tạo vectorizer trên tập Train.
-2. Chuyển nhãn `0/1` thành `-1/1`.
-3. Khởi tạo `weights = 0` và `bias = 0`.
-4. Huấn luyện trong `100` vòng lặp với `learning_rate=0.01` và `lambda_param=0.01`.
-5. Duyệt từng mẫu theo SGD.
-6. Nếu `y_i * score_i >= 1`, chỉ áp dụng cập nhật regularization:
+- Ham: -1
+- Spam: +1
 
-```text
-weights = weights - learning_rate * (2 * lambda_param * weights)
-```
+### Bước 2 — Tính điểm dự đoán
 
-7. Nếu mẫu vi phạm margin, cập nhật cả `weights` và `bias`:
+\[
+f(x)=w^Tx+b
+\]
 
-```text
-weights = weights - learning_rate * (2 * lambda_param * weights - y_i * x_i)
-bias = bias + learning_rate * y_i
-```
+Trong đó:
+- \(w\): Vector trọng số.
+- \(x\): Vector đặc trưng TF-IDF.
+- \(b\): Bias.
 
-8. Dự đoán bằng dấu của điểm quyết định.
+### Bước 3 — Kiểm tra Margin
 
-## 4. Evaluation metrics
+Điều kiện:
 
-Dự án đánh giá bằng Accuracy, Precision, Recall, F1-score, TPR, FPR, AUC và Confusion Matrix.
+\[
+y_i f(x_i)\geq 1
+\]
 
-Kết quả thực nghiệm hiện lưu trong `reports/metrics_summary.csv`:
+- Nếu điều kiện đúng: Mẫu nằm ngoài hoặc trên Margin, chỉ cập nhật Regularization.
+- Nếu điều kiện sai: Mẫu vi phạm Margin, cập nhật cả Regularization và thành phần Hinge Loss.
 
-| Tập dữ liệu | Accuracy | Precision | Recall | F1-score | TPR | FPR | AUC |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Train | 71.94% | 88.89% | 9.39% | 16.99% | 9.39% | 0.52% | 0.9748 |
-| Test | 71.88% | 89.19% | 9.12% | 16.54% | 9.12% | 0.49% | 0.9647 |
+### Bước 4 — Cập nhật trọng số
 
-Confusion Matrix trên tập Test:
+Khi mẫu thỏa mãn Margin:
 
-| | Dự đoán Ham | Dự đoán Spam |
-|---|---:|---:|
-| Thực tế Ham | TN = 818 | FP = 4 |
-| Thực tế Spam | FN = 329 | TP = 33 |
+\[
+w \leftarrow w-\alpha(2\lambda w)
+\]
 
-Nhận xét: SVM ít tạo cảnh báo nhầm nhưng bỏ sót `329/362` email Spam trên tập Test, tương đương Recall chỉ `9.12%`. Với mục tiêu phát hiện Spam, mô hình trong cấu hình hiện tại chưa phù hợp; cần điều chỉnh tham số, quy trình huấn luyện hoặc cân bằng dữ liệu trước khi sử dụng.
+Khi mẫu vi phạm Margin:
 
-## 5. Used data
+\[
+w \leftarrow w-\alpha(2\lambda w-y_ix_i)
+\]
 
-- Dữ liệu gốc: `data/raw/SpamAssassin.csv`.
-- Kích thước ban đầu: `6046` dòng.
-- Cột văn bản: `data`.
-- Cột nhãn: `label` với `0 = Ham`, `1 = Spam`.
-- Phân bố nhãn gốc: `4150` Ham và `1896` Spam.
-- Chia Train/Test: `80/20`, `random_state=42`, `stratify=y`.
-- Đặc trưng: TF-IDF tối đa `10000`, n-gram `(1, 2)`, loại bỏ stop words tiếng Anh.
-- Siêu tham số: `learning_rate=0.01`, `lambda_param=0.01`, `n_iterations=100`.
-- Cấu hình tham chiếu: `config.yaml`.
+Đồng thời cập nhật Bias:
+
+\[
+b \leftarrow b+\alpha y_i
+\]
+
+Trong đó:
+- \(\alpha\): Learning Rate.
+- \(\lambda\): Lambda Parameter.
+- \(y_i\): Nhãn đã chuyển thành -1 hoặc +1.
+
+### Bước 5 — Dự đoán
+
+Mô hình tính:
+
+\[
+f(x)=w^Tx+b
+\]
+
+Quy tắc phân loại:
+
+- Nếu \(f(x)\geq 0\): Spam (1).
+- Nếu \(f(x)<0\): Ham (0).
+
+## 3. Các tham số
+
+| Tham số | Ý nghĩa |
+|---|---|
+| `learning_rate` | Tốc độ cập nhật trọng số |
+| `lambda_param` | Hệ số Regularization |
+| `n_iterations` | Số vòng lặp huấn luyện |
+| `weights` | Vector trọng số |
+| `bias` | Hệ số chệch |
+
+## 4. Triển khai trong Lab01
+
+Thuật toán được cài đặt trong `src/model.py`.
+
+Các phương thức chính:
+
+- `__init__()`: Khởi tạo tham số.
+- `fit()`: Huấn luyện và cập nhật trọng số.
+- `predict()`: Dự đoán nhãn dựa trên dấu của điểm phân loại.
+
+Mô hình hỗ trợ xử lý dữ liệu Sparse Matrix từ TF-IDF để tiết kiệm bộ nhớ.
+
+## 5. Ưu điểm và hạn chế
+
+**Ưu điểm:**
+- Hoạt động tốt với dữ liệu có nhiều đặc trưng.
+- Phù hợp với dữ liệu văn bản dạng vector.
+- Có khả năng phân loại với ranh giới rõ ràng giữa các lớp.
+
+**Hạn chế:**
+- Cần lựa chọn Learning Rate và Regularization phù hợp.
+- Quá trình huấn luyện có thể tốn thời gian khi dữ liệu lớn.
+- Hiệu suất phụ thuộc vào cách biểu diễn đặc trưng và quá trình tối ưu.
+
+**Lưu ý:** SVM trong Lab01 là phiên bản Linear SVM tự cài đặt, không sử dụng Kernel SVM.

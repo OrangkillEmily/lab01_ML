@@ -1,80 +1,108 @@
-# Logistic Regression
+# Logistic Regression — Phân loại Email Spam
 
-## 1. Purpose
+## 1. Giới thiệu
 
-Sử dụng Logistic Regression để phân loại email thành:
+Logistic Regression là thuật toán Machine Learning dùng cho bài toán phân loại. Trong Lab01, thuật toán được sử dụng để phân loại email thành hai nhóm:
 
-- `0`: Ham — email bình thường.
-- `1`: Spam — email rác.
+- **Ham (0):** Email bình thường.
+- **Spam (1):** Email rác.
 
-Mô hình được cài đặt hoàn toàn bằng NumPy trong `src/model.py`, không sử dụng Logistic Regression có sẵn của scikit-learn.
+Mô hình học các trọng số (`weights`) và hệ số chệch (`bias`) từ dữ liệu TF-IDF để dự đoán xác suất email thuộc lớp Spam.
 
-Trong dự án này, mô hình tính xác suất Spam bằng hàm sigmoid, sau đó dùng ngưỡng quyết định để trả về nhãn `0` hoặc `1`.
+## 2. Nguyên lý hoạt động
 
-## 2. Input-Output
+### Bước 1 — Tính Linear Model
 
-### Input
+Mô hình tính tổng có trọng số của các đặc trưng đầu vào:
 
-- Ma trận TF-IDF cho mỗi email.
-- Kích thước tập huấn luyện: `(4724, 10000)` sau khi tiền xử lý.
-- Kích thước tập kiểm tra: `(1182, 10000)`.
-- Nhãn huấn luyện `y_train` là mảng nhị phân gồm `0` và `1`.
+\[
+z = Xw + b
+\]
 
-### Output
+Trong đó:
+- \(X\): Vector đặc trưng TF-IDF.
+- \(w\): Vector trọng số.
+- \(b\): Bias.
 
-- Nhãn dự đoán: `0` (Ham) hoặc `1` (Spam).
-- Mô hình hiện cài đặt trả về `1` khi xác suất sigmoid lớn hơn hoặc bằng `0.3`; ngược lại trả về `0`.
-- Phương thức huấn luyện lưu `weights` theo từng đặc trưng TF-IDF và một giá trị `bias`.
-- Tệp mô hình được lưu tại `models/model_lr.pkl`.
+### Bước 2 — Hàm Sigmoid
 
-## 3. How to do
+Đưa kết quả về khoảng từ 0 đến 1:
 
-1. Nạp dữ liệu văn bản `data/raw/SpamAssassin.csv`.
-2. Loại bỏ giá trị thiếu, email trùng lặp và email rỗng sau khi làm sạch.
-3. Chuyển văn bản về chữ thường, bỏ thẻ HTML, URL, ký tự không phải chữ cái tiếng Anh và khoảng trắng thừa.
-4. Chia dữ liệu theo tỷ lệ Train/Test `80/20`, `random_state=42`, đồng thời giữ tỷ lệ các lớp bằng `stratify`.
-5. Fit `TfidfVectorizer` trên tập Train với tối đa `10000` đặc trưng, n-gram `(1, 2)` và `stop_words="english"`.
-6. Khởi tạo `weights = 0` và `bias = 0`.
-7. Huấn luyện bằng Gradient Descent trong `1000` vòng lặp với `learning_rate=0.1`.
-8. Với mỗi vòng lặp, tính xác suất sigmoid, sai số dự đoán và gradient của `weights`, `bias`, sau đó cập nhật tham số.
-9. Lưu mô hình và đánh giá trên cả tập Train và tập Test.
+\[
+\sigma(z)=\frac{1}{1+e^{-z}}
+\]
 
-Công thức dự đoán:
+Giá trị thu được biểu diễn xác suất dự đoán email thuộc lớp Spam.
 
-```text
-z = X @ weights + bias
-probability = 1 / (1 + exp(-z))
-prediction = 1 nếu probability >= 0.3, ngược lại 0
-```
+### Bước 3 — Tính sai số
 
-## 4. Evaluation metrics
+\[
+error = y_{predicted} - y
+\]
 
-Dự án tính Accuracy, Precision, Recall, F1-score, TPR, FPR, AUC và Confusion Matrix.
+Trong đó \(y\) là nhãn thực tế và \(y_{predicted}\) là xác suất dự đoán.
 
-Kết quả thực nghiệm hiện lưu trong `reports/metrics_summary.csv`:
+### Bước 4 — Cập nhật trọng số
 
-| Tập dữ liệu | Accuracy | Precision | Recall | F1-score | TPR | FPR | AUC |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Train | 95.35% | 90.08% | 95.30% | 92.62% | 95.30% | 4.62% | 0.9716 |
-| Test | 93.16% | 84.69% | 94.75% | 89.44% | 94.75% | 7.54% | 0.9597 |
+\[
+dw = \frac{X^T(error)}{n}
+\]
 
-Confusion Matrix trên tập Test:
+\[
+db = \frac{\sum error}{n}
+\]
 
-| | Dự đoán Ham | Dự đoán Spam |
-|---|---:|---:|
-| Thực tế Ham | TN = 760 | FP = 62 |
-| Thực tế Spam | FN = 19 | TP = 343 |
+Cập nhật tham số:
 
-Nhận xét: mô hình phát hiện Spam tốt nhờ Recall cao, nhưng còn 62 email Ham bị phân loại nhầm thành Spam. Điều này làm Precision trên tập Test thấp hơn Naive Bayes.
+\[
+w = w - \alpha dw
+\]
 
-## 5. Used data
+\[
+b = b - \alpha db
+\]
 
-- Dữ liệu gốc: `data/raw/SpamAssassin.csv`.
-- Kích thước ban đầu: `6046` dòng, `3` cột.
-- Cột đầu vào: `data`.
-- Cột nhãn: `label`, trong đó `0` là Ham và `1` là Spam.
-- Phân bố nhãn gốc: `4150` Ham và `1896` Spam.
-- Tập Train sau tiền xử lý: `4724` mẫu.
-- Tập Test sau tiền xử lý: `1182` mẫu.
-- Đặc trưng đầu vào: tối đa `10000` đặc trưng TF-IDF dạng uni-gram và bi-gram.
-- Cấu hình tham chiếu: `config.yaml`.
+Quá trình lặp lại theo số vòng lặp `n_iterations`.
+
+## 3. Các tham số
+
+| Tham số | Ý nghĩa |
+|---|---|
+| `learning_rate` | Tốc độ cập nhật trọng số |
+| `n_iterations` | Số vòng lặp huấn luyện |
+| `weights` | Trọng số của các đặc trưng |
+| `bias` | Hệ số chệch |
+| `threshold` | Ngưỡng phân loại, mặc định 0.3 |
+
+## 4. Quá trình dự đoán
+
+Sau khi huấn luyện, mô hình tính xác suất bằng Sigmoid.
+
+Trong Lab01, ngưỡng mặc định là 0.3:
+
+- Nếu xác suất >= 0.3: dự đoán Spam (1).
+- Nếu xác suất < 0.3: dự đoán Ham (0).
+
+## 5. Triển khai trong Lab01
+
+Thuật toán được cài đặt trực tiếp bằng NumPy trong:
+
+`src/model.py`
+
+Các phương thức chính:
+
+- `__init__()`: Khởi tạo tham số.
+- `_sigmoid()`: Tính hàm Sigmoid.
+- `fit()`: Huấn luyện mô hình.
+- `predict()`: Dự đoán nhãn email.
+
+## 6. Ưu điểm và hạn chế
+
+**Ưu điểm:**
+- Dễ triển khai và giải thích.
+- Phù hợp với bài toán phân loại nhị phân.
+- Có thể xử lý dữ liệu văn bản được biểu diễn bằng TF-IDF.
+
+**Hạn chế:**
+- Khả năng mô hình hóa quan hệ phi tuyến còn hạn chế.
+- Hiệu quả phụ thuộc vào cách biểu diễn đặc trưng và tham số huấn luyện.
